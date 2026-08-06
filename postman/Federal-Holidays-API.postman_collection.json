@@ -1,0 +1,402 @@
+{
+  "info": {
+    "name": "Federal Holidays API",
+    "description": "Add, update, list and bulk upload the federal holidays of a country.\n\nRun `docker compose up --build` first, then send `Countries / List supported countries` to confirm the API is reachable.\n\nThe `Add holiday` request stores the new id in the `holidayId` collection variable, so the `Get`, `Update` and `Delete` requests work straight after it without editing anything.\n\nThe two upload requests need a file selected in the `file` form field. Pick one of the files in the `samples/` directory of the repository; Postman does not carry file contents inside an exported collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "countryCode", "value": "CA" },
+    { "key": "holidayId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Countries",
+      "item": [
+        {
+          "name": "List supported countries",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries"]
+            },
+            "description": "Countries live in the database, so this list grows by inserting a row rather than by changing code."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "pm.test('includes Canada and the United States', () => {",
+                  "    const codes = pm.response.json().map(country => country.code);",
+                  "    pm.expect(codes).to.include.members(['CA', 'US']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Holidays",
+      "item": [
+        {
+          "name": "Add holiday",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Canada Day\",\n  \"date\": \"2025-07-01\",\n  \"description\": \"Anniversary of Confederation\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/{{countryCode}}/holidays",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "{{countryCode}}", "holidays"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 201', () => pm.response.to.have.status(201));",
+                  "pm.test('returns a Location header', () => pm.response.to.have.header('Location'));",
+                  "pm.collectionVariables.set('holidayId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List holidays",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/{{countryCode}}/holidays?page=0&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "{{countryCode}}", "holidays"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" },
+                { "key": "sort", "value": "date,asc", "disabled": true }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('returns 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List holidays for a year",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/{{countryCode}}/holidays?year=2025",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "{{countryCode}}", "holidays"],
+              "query": [{ "key": "year", "value": "2025" }]
+            }
+          }
+        },
+        {
+          "name": "List holidays in a date range, filtered by name",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/{{countryCode}}/holidays?from=2025-01-01&to=2025-12-31&name=day",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "{{countryCode}}", "holidays"],
+              "query": [
+                { "key": "from", "value": "2025-01-01" },
+                { "key": "to", "value": "2025-12-31" },
+                { "key": "name", "value": "day" }
+              ]
+            },
+            "description": "The name filter is a case-insensitive partial match."
+          }
+        },
+        {
+          "name": "Get holiday by id",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/{{countryCode}}/holidays/{{holidayId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "{{countryCode}}", "holidays", "{{holidayId}}"]
+            }
+          }
+        },
+        {
+          "name": "Update holiday",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Canada Day (observed)\",\n  \"date\": \"2025-07-02\",\n  \"description\": \"Moved to the Wednesday\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/{{countryCode}}/holidays/{{holidayId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "{{countryCode}}", "holidays", "{{holidayId}}"]
+            },
+            "description": "A full replacement of the name, date and description."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('returns 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete holiday",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/{{countryCode}}/holidays/{{holidayId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "{{countryCode}}", "holidays", "{{holidayId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('returns 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Uploads",
+      "item": [
+        {
+          "name": "Upload holidays (CSV)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Select samples/holidays-ca-2025.csv from the repository"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/CA/holidays/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "CA", "holidays", "upload"]
+            },
+            "description": "Each row is created, or updated if that country already has a holiday with the same name on the same date. Rows that cannot be applied come back in the errors array."
+          }
+        },
+        {
+          "name": "Upload holidays (JSON)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Select samples/holidays-us-2025.json from the repository"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/US/holidays/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "US", "holidays", "upload"]
+            }
+          }
+        },
+        {
+          "name": "Upload a partially invalid file",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Select samples/holidays-partially-invalid.csv from the repository"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/US/holidays/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "US", "holidays", "upload"]
+            },
+            "description": "Shows that the good rows are applied and the bad ones are reported per row."
+          }
+        },
+        {
+          "name": "List accepted file formats",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/{{countryCode}}/holidays/upload/formats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "{{countryCode}}", "holidays", "upload", "formats"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Unknown country (404)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/MX/holidays",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "MX", "holidays"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('returns 404', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing required fields (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"description\": \"No name and no date\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/{{countryCode}}/holidays",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "{{countryCode}}", "holidays"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', () => pm.response.to.have.status(400));",
+                  "pm.test('names the invalid fields', () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.property('name');",
+                  "    pm.expect(pm.response.json().errors).to.have.property('date');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Conflicting filters (400)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/{{countryCode}}/holidays?year=2025&from=2025-01-01",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "{{countryCode}}", "holidays"],
+              "query": [
+                { "key": "year", "value": "2025" },
+                { "key": "from", "value": "2025-01-01" }
+              ]
+            },
+            "description": "A year and an explicit range cannot be combined."
+          }
+        },
+        {
+          "name": "Duplicate holiday (409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Canada Day\",\n  \"date\": \"2025-07-01\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/countries/CA/holidays",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "countries", "CA", "holidays"]
+            },
+            "description": "Send this twice. The second attempt conflicts with the first."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Documentation",
+      "item": [
+        {
+          "name": "OpenAPI specification",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/v3/api-docs",
+              "host": ["{{baseUrl}}"],
+              "path": ["v3", "api-docs"]
+            }
+          }
+        },
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["actuator", "health"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

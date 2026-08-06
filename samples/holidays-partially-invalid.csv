@@ -1,0 +1,5 @@
+name,date,description
+Independence Day,2025-07-04,This row is fine
+Thanksgiving,the fourth Thursday,The date cannot be parsed
+,2025-12-25,The name is missing
+Veterans Day,2025-11-11,This row is fine too

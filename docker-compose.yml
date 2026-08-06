@@ -1,0 +1,39 @@
+services:
+  database:
+    image: postgres:16-alpine
+    container_name: holidays-db
+    environment:
+      POSTGRES_DB: holidays
+      POSTGRES_USER: holidays
+      POSTGRES_PASSWORD: holidays
+    ports:
+      - "5432:5432"
+    volumes:
+      - holidays-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U holidays -d holidays"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: holidays-api
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://database:5432/holidays
+      DB_USERNAME: holidays
+      DB_PASSWORD: holidays
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  holidays-data:

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HolidaySpecifications.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">federal-holidays-api</a> &gt; <a href="index.source.html" class="el_package">com.example.holidays.repository</a> &gt; <span class="el_source">HolidaySpecifications.java</span></div><h1>HolidaySpecifications.java</h1><pre class="source lang-java linenums">package com.example.holidays.repository;
+
+import com.example.holidays.domain.Holiday;
+import org.springframework.data.jpa.domain.Specification;
+
+import java.time.LocalDate;
+import java.util.Locale;
+
+/**
+ * Composable query fragments for {@link Holiday}. Each filter is expressed once and combined
+ * by the service, which keeps optional-filter handling out of the repository and the controller.
+ */
+public final class HolidaySpecifications {
+
+    private HolidaySpecifications() {
+    }
+
+    public static Specification&lt;Holiday&gt; hasCountryCode(String countryCode) {
+<span class="fc" id="L19">        return (root, query, builder) -&gt;</span>
+<span class="fc" id="L20">                builder.equal(root.get(&quot;country&quot;).get(&quot;code&quot;), countryCode.toUpperCase(Locale.ROOT));</span>
+    }
+
+    public static Specification&lt;Holiday&gt; dateOnOrAfter(LocalDate from) {
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        return from == null ? null : (root, query, builder) -&gt;</span>
+<span class="fc" id="L25">                builder.greaterThanOrEqualTo(root.get(&quot;date&quot;), from);</span>
+    }
+
+    public static Specification&lt;Holiday&gt; dateOnOrBefore(LocalDate to) {
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        return to == null ? null : (root, query, builder) -&gt;</span>
+<span class="fc" id="L30">                builder.lessThanOrEqualTo(root.get(&quot;date&quot;), to);</span>
+    }
+
+    public static Specification&lt;Holiday&gt; nameContains(String name) {
+<span class="pc bpc" id="L34" title="1 of 4 branches missed.">        if (name == null || name.isBlank()) {</span>
+<span class="fc" id="L35">            return null;</span>
+        }
+<span class="fc" id="L37">        String pattern = &quot;%&quot; + name.trim().toLowerCase(Locale.ROOT) + &quot;%&quot;;</span>
+<span class="fc" id="L38">        return (root, query, builder) -&gt; builder.like(builder.lower(root.get(&quot;name&quot;)), pattern);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

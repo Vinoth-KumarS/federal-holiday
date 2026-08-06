@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HolidayImportService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">federal-holidays-api</a> &gt; <a href="index.source.html" class="el_package">com.example.holidays.service</a> &gt; <span class="el_source">HolidayImportService.java</span></div><h1>HolidayImportService.java</h1><pre class="source lang-java linenums">package com.example.holidays.service;
+
+import com.example.holidays.domain.Country;
+import com.example.holidays.exception.FileParsingException;
+import com.example.holidays.exception.InvalidRequestException;
+import com.example.holidays.importer.HolidayFileParser;
+import com.example.holidays.importer.HolidayFileParserRegistry;
+import com.example.holidays.importer.HolidayImportRow;
+import com.example.holidays.web.dto.HolidayRequest;
+import com.example.holidays.web.dto.ImportResultResponse;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Applies an uploaded file to the holiday store. Rows are validated with the same constraints
+ * the REST endpoints use, and rows that fail are reported rather than aborting the upload.
+ */
+@Service
+public class HolidayImportService {
+
+    private final HolidayFileParserRegistry parserRegistry;
+    private final CountryService countryService;
+    private final HolidayService holidayService;
+    private final Validator validator;
+
+    public HolidayImportService(HolidayFileParserRegistry parserRegistry,
+                                CountryService countryService,
+                                HolidayService holidayService,
+<span class="fc" id="L39">                                Validator validator) {</span>
+<span class="fc" id="L40">        this.parserRegistry = parserRegistry;</span>
+<span class="fc" id="L41">        this.countryService = countryService;</span>
+<span class="fc" id="L42">        this.holidayService = holidayService;</span>
+<span class="fc" id="L43">        this.validator = validator;</span>
+<span class="fc" id="L44">    }</span>
+
+    @Transactional
+    public ImportResultResponse importFile(String countryCode, MultipartFile file) {
+<span class="fc bfc" id="L48" title="All 4 branches covered.">        if (file == null || file.isEmpty()) {</span>
+<span class="fc" id="L49">            throw new InvalidRequestException(&quot;The uploaded file is empty&quot;);</span>
+        }
+
+<span class="fc" id="L52">        Country country = countryService.requireByCode(countryCode);</span>
+<span class="fc" id="L53">        HolidayFileParser parser = parserRegistry.resolve(file.getOriginalFilename(), file.getContentType());</span>
+<span class="fc" id="L54">        List&lt;HolidayImportRow&gt; rows = parse(parser, file);</span>
+
+<span class="fc" id="L56">        List&lt;ImportResultResponse.ImportError&gt; errors = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L57">        int created = 0;</span>
+<span class="fc" id="L58">        int updated = 0;</span>
+
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        for (HolidayImportRow row : rows) {</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">            if (!row.isValid()) {</span>
+<span class="fc" id="L62">                errors.add(new ImportResultResponse.ImportError(row.rowNumber(), row.error()));</span>
+<span class="fc" id="L63">                continue;</span>
+            }
+
+<span class="fc" id="L66">            String violations = validate(row.holiday());</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">            if (violations != null) {</span>
+<span class="fc" id="L68">                errors.add(new ImportResultResponse.ImportError(row.rowNumber(), violations));</span>
+<span class="fc" id="L69">                continue;</span>
+            }
+
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            if (holidayService.upsert(country, row.holiday())) {</span>
+<span class="fc" id="L73">                created++;</span>
+            } else {
+<span class="fc" id="L75">                updated++;</span>
+            }
+<span class="fc" id="L77">        }</span>
+
+<span class="fc" id="L79">        return new ImportResultResponse(country.getCode(), file.getOriginalFilename(),</span>
+<span class="fc" id="L80">                rows.size(), created, updated, errors.size(), errors);</span>
+    }
+
+    private List&lt;HolidayImportRow&gt; parse(HolidayFileParser parser, MultipartFile file) {
+<span class="fc" id="L84">        try (InputStream inputStream = file.getInputStream()) {</span>
+<span class="fc" id="L85">            return parser.parse(inputStream);</span>
+<span class="fc" id="L86">        } catch (IOException e) {</span>
+<span class="fc" id="L87">            throw new FileParsingException(&quot;The uploaded file could not be read: &quot; + e.getMessage(), e);</span>
+        }
+    }
+
+    private String validate(HolidayRequest request) {
+<span class="fc" id="L92">        Set&lt;ConstraintViolation&lt;HolidayRequest&gt;&gt; violations = validator.validate(request);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (violations.isEmpty()) {</span>
+<span class="fc" id="L94">            return null;</span>
+        }
+<span class="fc" id="L96">        return violations.stream()</span>
+<span class="fc" id="L97">                .map(ConstraintViolation::getMessage)</span>
+<span class="fc" id="L98">                .sorted()</span>
+<span class="fc" id="L99">                .collect(Collectors.joining(&quot;; &quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

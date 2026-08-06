@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CsvHolidayFileParser.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">federal-holidays-api</a> &gt; <a href="index.source.html" class="el_package">com.example.holidays.importer</a> &gt; <span class="el_source">CsvHolidayFileParser.java</span></div><h1>CsvHolidayFileParser.java</h1><pre class="source lang-java linenums">package com.example.holidays.importer;
+
+import com.example.holidays.exception.FileParsingException;
+import com.example.holidays.web.dto.HolidayRequest;
+import com.opencsv.CSVReader;
+import com.opencsv.exceptions.CsvValidationException;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Reads a comma separated file with a {@code name,date,description} header. Column order is
+ * irrelevant and {@code description} is optional.
+ */
+@Component
+<span class="fc" id="L28">public class CsvHolidayFileParser implements HolidayFileParser {</span>
+
+    private static final String NAME_COLUMN = &quot;name&quot;;
+    private static final String DATE_COLUMN = &quot;date&quot;;
+    private static final String DESCRIPTION_COLUMN = &quot;description&quot;;
+<span class="fc" id="L33">    private static final List&lt;String&gt; CONTENT_TYPES = List.of(&quot;text/csv&quot;, &quot;application/csv&quot;, &quot;text/comma-separated-values&quot;);</span>
+
+    @Override
+    public String format() {
+<span class="fc" id="L37">        return &quot;csv&quot;;</span>
+    }
+
+    @Override
+    public boolean supports(String filename, String contentType) {
+<span class="fc" id="L42">        return FileFormatMatcher.matches(filename, contentType, &quot;.csv&quot;, CONTENT_TYPES);</span>
+    }
+
+    @Override
+    public List&lt;HolidayImportRow&gt; parse(InputStream inputStream) {
+<span class="fc" id="L47">        try (Reader reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8);</span>
+<span class="fc" id="L48">             CSVReader csvReader = new CSVReader(reader)) {</span>
+
+<span class="fc" id="L50">            Map&lt;String, Integer&gt; columns = readHeader(csvReader);</span>
+<span class="fc" id="L51">            return readRows(csvReader, columns);</span>
+
+<span class="fc" id="L53">        } catch (IOException | CsvValidationException e) {</span>
+<span class="fc" id="L54">            throw new FileParsingException(&quot;The CSV file could not be read: &quot; + e.getMessage(), e);</span>
+        }
+    }
+
+    private Map&lt;String, Integer&gt; readHeader(CSVReader csvReader) throws IOException, CsvValidationException {
+<span class="fc" id="L59">        String[] header = csvReader.readNext();</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (header == null) {</span>
+<span class="fc" id="L61">            throw new FileParsingException(&quot;The CSV file is empty&quot;);</span>
+        }
+
+<span class="fc" id="L64">        Map&lt;String, Integer&gt; columns = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        for (int i = 0; i &lt; header.length; i++) {</span>
+<span class="fc" id="L66">            columns.put(header[i].trim().toLowerCase(Locale.ROOT), i);</span>
+        }
+<span class="pc bpc" id="L68" title="1 of 4 branches missed.">        if (!columns.containsKey(NAME_COLUMN) || !columns.containsKey(DATE_COLUMN)) {</span>
+<span class="fc" id="L69">            throw new FileParsingException(&quot;The CSV header must contain the columns 'name' and 'date'&quot;);</span>
+        }
+<span class="fc" id="L71">        return columns;</span>
+    }
+
+    private List&lt;HolidayImportRow&gt; readRows(CSVReader csvReader, Map&lt;String, Integer&gt; columns)
+            throws IOException, CsvValidationException {
+
+<span class="fc" id="L77">        List&lt;HolidayImportRow&gt; rows = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L78">        int rowNumber = 0;</span>
+        String[] values;
+
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        while ((values = csvReader.readNext()) != null) {</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            if (isBlank(values)) {</span>
+<span class="fc" id="L83">                continue;</span>
+            }
+<span class="fc" id="L85">            rowNumber++;</span>
+<span class="fc" id="L86">            rows.add(toRow(rowNumber, values, columns));</span>
+        }
+<span class="fc" id="L88">        return rows;</span>
+    }
+
+    private HolidayImportRow toRow(int rowNumber, String[] values, Map&lt;String, Integer&gt; columns) {
+<span class="fc" id="L92">        String name = valueAt(values, columns.get(NAME_COLUMN));</span>
+<span class="fc" id="L93">        String rawDate = valueAt(values, columns.get(DATE_COLUMN));</span>
+<span class="fc" id="L94">        String description = valueAt(values, columns.get(DESCRIPTION_COLUMN));</span>
+
+<span class="pc bpc" id="L96" title="1 of 4 branches missed.">        if (name == null || name.isBlank()) {</span>
+<span class="fc" id="L97">            return HolidayImportRow.rejected(rowNumber, &quot;name is required&quot;);</span>
+        }
+<span class="fc bfc" id="L99" title="All 4 branches covered.">        if (rawDate == null || rawDate.isBlank()) {</span>
+<span class="fc" id="L100">            return HolidayImportRow.rejected(rowNumber, &quot;date is required&quot;);</span>
+        }
+
+        try {
+<span class="fc" id="L104">            LocalDate date = LocalDate.parse(rawDate.trim());</span>
+<span class="fc" id="L105">            return HolidayImportRow.parsed(rowNumber, new HolidayRequest(name.trim(), date, trimToNull(description)));</span>
+<span class="fc" id="L106">        } catch (DateTimeParseException e) {</span>
+<span class="fc" id="L107">            return HolidayImportRow.rejected(rowNumber, &quot;'&quot; + rawDate.trim() + &quot;' is not a valid date, expected yyyy-MM-dd&quot;);</span>
+        }
+    }
+
+    private String valueAt(String[] values, Integer index) {
+<span class="fc bfc" id="L112" title="All 4 branches covered.">        return index == null || index &gt;= values.length ? null : values[index];</span>
+    }
+
+    private String trimToNull(String value) {
+<span class="fc bfc" id="L116" title="All 4 branches covered.">        return value == null || value.isBlank() ? null : value.trim();</span>
+    }
+
+    private boolean isBlank(String[] values) {
+<span class="pc bpc" id="L120" title="1 of 4 branches missed.">        return Arrays.stream(values).allMatch(value -&gt; value == null || value.isBlank());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

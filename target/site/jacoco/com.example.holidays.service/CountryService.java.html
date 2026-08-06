@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CountryService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">federal-holidays-api</a> &gt; <a href="index.source.html" class="el_package">com.example.holidays.service</a> &gt; <span class="el_source">CountryService.java</span></div><h1>CountryService.java</h1><pre class="source lang-java linenums">package com.example.holidays.service;
+
+import com.example.holidays.domain.Country;
+import com.example.holidays.exception.ResourceNotFoundException;
+import com.example.holidays.repository.CountryRepository;
+import com.example.holidays.web.dto.CountryResponse;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Locale;
+
+@Service
+@Transactional(readOnly = true)
+public class CountryService {
+
+    private final CountryRepository countryRepository;
+    private final HolidayMapper holidayMapper;
+
+<span class="fc" id="L20">    public CountryService(CountryRepository countryRepository, HolidayMapper holidayMapper) {</span>
+<span class="fc" id="L21">        this.countryRepository = countryRepository;</span>
+<span class="fc" id="L22">        this.holidayMapper = holidayMapper;</span>
+<span class="fc" id="L23">    }</span>
+
+    public List&lt;CountryResponse&gt; listCountries() {
+<span class="fc" id="L26">        return countryRepository.findAllByOrderByNameAsc().stream()</span>
+<span class="fc" id="L27">                .map(holidayMapper::toResponse)</span>
+<span class="fc" id="L28">                .toList();</span>
+    }
+
+    /**
+     * @throws ResourceNotFoundException if the country is not registered, which is how the API
+     *                                   stays closed to arbitrary country codes while remaining
+     *                                   open to new ones being added as data.
+     */
+    public Country requireByCode(String code) {
+<span class="fc" id="L37">        String normalised = normalise(code);</span>
+<span class="fc" id="L38">        return countryRepository.findByCode(normalised)</span>
+<span class="fc" id="L39">                .orElseThrow(() -&gt; ResourceNotFoundException.country(normalised));</span>
+    }
+
+    private String normalise(String code) {
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        return code == null ? &quot;&quot; : code.trim().toUpperCase(Locale.ROOT);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

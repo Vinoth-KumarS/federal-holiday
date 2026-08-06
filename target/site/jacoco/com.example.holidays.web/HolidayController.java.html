@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HolidayController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">federal-holidays-api</a> &gt; <a href="index.source.html" class="el_package">com.example.holidays.web</a> &gt; <span class="el_source">HolidayController.java</span></div><h1>HolidayController.java</h1><pre class="source lang-java linenums">package com.example.holidays.web;
+
+import com.example.holidays.service.HolidayQuery;
+import com.example.holidays.service.HolidayService;
+import com.example.holidays.web.dto.HolidayRequest;
+import com.example.holidays.web.dto.HolidayResponse;
+import com.example.holidays.web.dto.PagedResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.net.URI;
+import java.time.LocalDate;
+
+@RestController
+@RequestMapping(&quot;/api/v1/countries/{countryCode}/holidays&quot;)
+@Tag(name = &quot;Holidays&quot;, description = &quot;Add, update and list the federal holidays of a country&quot;)
+public class HolidayController {
+
+    private final HolidayService holidayService;
+
+<span class="fc" id="L43">    public HolidayController(HolidayService holidayService) {</span>
+<span class="fc" id="L44">        this.holidayService = holidayService;</span>
+<span class="fc" id="L45">    }</span>
+
+    @GetMapping
+    @Operation(summary = &quot;List holidays&quot;,
+            description = &quot;Filter by a whole year or by an explicit from/to range, optionally narrowed by name.&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;A page of holidays&quot;),
+            @ApiResponse(responseCode = &quot;400&quot;, description = &quot;Conflicting or invalid filters&quot;, content = @Content),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Unknown country&quot;, content = @Content)
+    })
+    public ResponseEntity&lt;PagedResponse&lt;HolidayResponse&gt;&gt; listHolidays(
+            @Parameter(description = &quot;ISO 3166-1 alpha-2 country code&quot;, example = &quot;CA&quot;)
+            @PathVariable String countryCode,
+
+            @Parameter(description = &quot;Restrict to a calendar year&quot;, example = &quot;2025&quot;)
+            @RequestParam(required = false) Integer year,
+
+            @Parameter(description = &quot;Inclusive start date&quot;, example = &quot;2025-01-01&quot;)
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+
+            @Parameter(description = &quot;Inclusive end date&quot;, example = &quot;2025-12-31&quot;)
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+
+            @Parameter(description = &quot;Case-insensitive partial match on the holiday name&quot;, example = &quot;day&quot;)
+            @RequestParam(required = false) String name,
+
+            @ParameterObject @PageableDefault(size = 20, sort = &quot;date&quot;, direction = Sort.Direction.ASC) Pageable pageable) {
+
+<span class="fc" id="L73">        HolidayQuery query = HolidayQuery.of(countryCode, year, from, to, name);</span>
+<span class="fc" id="L74">        Page&lt;HolidayResponse&gt; page = holidayService.list(query, pageable);</span>
+<span class="fc" id="L75">        return ResponseEntity.ok(PagedResponse.from(page));</span>
+    }
+
+    @GetMapping(&quot;/{holidayId}&quot;)
+    @Operation(summary = &quot;Fetch a single holiday&quot;)
+    public ResponseEntity&lt;HolidayResponse&gt; getHoliday(@PathVariable String countryCode,
+                                                      @PathVariable Long holidayId) {
+<span class="fc" id="L82">        return ResponseEntity.ok(holidayService.get(countryCode, holidayId));</span>
+    }
+
+    @PostMapping
+    @Operation(summary = &quot;Add a holiday&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;201&quot;, description = &quot;The holiday was created&quot;),
+            @ApiResponse(responseCode = &quot;409&quot;, description = &quot;The country already has that holiday on that date&quot;, content = @Content)
+    })
+    public ResponseEntity&lt;HolidayResponse&gt; addHoliday(@PathVariable String countryCode,
+                                                      @Valid @RequestBody HolidayRequest request,
+                                                      UriComponentsBuilder uriBuilder) {
+<span class="fc" id="L94">        HolidayResponse created = holidayService.create(countryCode, request);</span>
+<span class="fc" id="L95">        URI location = uriBuilder.path(&quot;/api/v1/countries/{countryCode}/holidays/{holidayId}&quot;)</span>
+<span class="fc" id="L96">                .buildAndExpand(countryCode, created.id())</span>
+<span class="fc" id="L97">                .toUri();</span>
+<span class="fc" id="L98">        return ResponseEntity.created(location).body(created);</span>
+    }
+
+    @PutMapping(&quot;/{holidayId}&quot;)
+    @Operation(summary = &quot;Update a holiday&quot;, description = &quot;Replaces the name, date and description of an existing holiday.&quot;)
+    public ResponseEntity&lt;HolidayResponse&gt; updateHoliday(@PathVariable String countryCode,
+                                                         @PathVariable Long holidayId,
+                                                         @Valid @RequestBody HolidayRequest request) {
+<span class="fc" id="L106">        return ResponseEntity.ok(holidayService.update(countryCode, holidayId, request));</span>
+    }
+
+    @DeleteMapping(&quot;/{holidayId}&quot;)
+    @Operation(summary = &quot;Delete a holiday&quot;)
+    public ResponseEntity&lt;Void&gt; deleteHoliday(@PathVariable String countryCode,
+                                              @PathVariable Long holidayId) {
+<span class="fc" id="L113">        holidayService.delete(countryCode, holidayId);</span>
+<span class="fc" id="L114">        return ResponseEntity.noContent().build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

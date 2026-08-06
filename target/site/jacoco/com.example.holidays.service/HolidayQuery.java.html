@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HolidayQuery.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">federal-holidays-api</a> &gt; <a href="index.source.html" class="el_package">com.example.holidays.service</a> &gt; <span class="el_source">HolidayQuery.java</span></div><h1>HolidayQuery.java</h1><pre class="source lang-java linenums">package com.example.holidays.service;
+
+import com.example.holidays.exception.InvalidRequestException;
+
+import java.time.LocalDate;
+
+/**
+ * Normalised list filters. Callers may supply a whole year or an explicit date range;
+ * both are reduced to a {@code from}/{@code to} pair here so the query layer sees one shape.
+ */
+<span class="fc" id="L11">public record HolidayQuery(String countryCode, LocalDate from, LocalDate to, String name) {</span>
+
+    public static HolidayQuery of(String countryCode, Integer year, LocalDate from, LocalDate to, String name) {
+<span class="fc bfc" id="L14" title="All 6 branches covered.">        if (year != null &amp;&amp; (from != null || to != null)) {</span>
+<span class="fc" id="L15">            throw new InvalidRequestException(&quot;Provide either 'year' or a 'from'/'to' range, not both&quot;);</span>
+        }
+<span class="fc bfc" id="L17" title="All 2 branches covered.">        if (year != null) {</span>
+<span class="fc" id="L18">            return new HolidayQuery(countryCode, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31), name);</span>
+        }
+<span class="fc bfc" id="L20" title="All 6 branches covered.">        if (from != null &amp;&amp; to != null &amp;&amp; from.isAfter(to)) {</span>
+<span class="fc" id="L21">            throw new InvalidRequestException(&quot;'from' must not be after 'to'&quot;);</span>
+        }
+<span class="fc" id="L23">        return new HolidayQuery(countryCode, from, to, name);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JsonHolidayFileParser.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">federal-holidays-api</a> &gt; <a href="index.source.html" class="el_package">com.example.holidays.importer</a> &gt; <span class="el_source">JsonHolidayFileParser.java</span></div><h1>JsonHolidayFileParser.java</h1><pre class="source lang-java linenums">package com.example.holidays.importer;
+
+import com.example.holidays.exception.FileParsingException;
+import com.example.holidays.web.dto.HolidayRequest;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Reads a JSON array of {@code {&quot;name&quot;:..., &quot;date&quot;:..., &quot;description&quot;:...}} objects.
+ */
+@Component
+public class JsonHolidayFileParser implements HolidayFileParser {
+
+<span class="fc" id="L22">    private static final List&lt;String&gt; CONTENT_TYPES = List.of(&quot;application/json&quot;, &quot;text/json&quot;);</span>
+
+    private final ObjectMapper objectMapper;
+
+<span class="fc" id="L26">    public JsonHolidayFileParser(ObjectMapper objectMapper) {</span>
+<span class="fc" id="L27">        this.objectMapper = objectMapper;</span>
+<span class="fc" id="L28">    }</span>
+
+    @Override
+    public String format() {
+<span class="fc" id="L32">        return &quot;json&quot;;</span>
+    }
+
+    @Override
+    public boolean supports(String filename, String contentType) {
+<span class="fc" id="L37">        return FileFormatMatcher.matches(filename, contentType, &quot;.json&quot;, CONTENT_TYPES);</span>
+    }
+
+    @Override
+    public List&lt;HolidayImportRow&gt; parse(InputStream inputStream) {
+<span class="fc" id="L42">        JsonNode root = readTree(inputStream);</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (!root.isArray()) {</span>
+<span class="fc" id="L44">            throw new FileParsingException(&quot;The JSON file must contain an array of holidays&quot;);</span>
+        }
+
+<span class="fc" id="L47">        List&lt;HolidayImportRow&gt; rows = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L48">        int rowNumber = 0;</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        for (JsonNode element : root) {</span>
+<span class="fc" id="L50">            rowNumber++;</span>
+<span class="fc" id="L51">            rows.add(toRow(rowNumber, element));</span>
+<span class="fc" id="L52">        }</span>
+<span class="fc" id="L53">        return rows;</span>
+    }
+
+    private JsonNode readTree(InputStream inputStream) {
+        try {
+<span class="fc" id="L58">            return objectMapper.readTree(inputStream);</span>
+<span class="fc" id="L59">        } catch (IOException e) {</span>
+<span class="fc" id="L60">            throw new FileParsingException(&quot;The JSON file could not be read: &quot; + e.getMessage(), e);</span>
+        }
+    }
+
+    private HolidayImportRow toRow(int rowNumber, JsonNode element) {
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (!element.isObject()) {</span>
+<span class="fc" id="L66">            return HolidayImportRow.rejected(rowNumber, &quot;expected a JSON object&quot;);</span>
+        }
+
+<span class="fc" id="L69">        String name = textOrNull(element, &quot;name&quot;);</span>
+<span class="fc" id="L70">        String rawDate = textOrNull(element, &quot;date&quot;);</span>
+
+<span class="pc bpc" id="L72" title="1 of 4 branches missed.">        if (name == null || name.isBlank()) {</span>
+<span class="fc" id="L73">            return HolidayImportRow.rejected(rowNumber, &quot;name is required&quot;);</span>
+        }
+<span class="pc bpc" id="L75" title="1 of 4 branches missed.">        if (rawDate == null || rawDate.isBlank()) {</span>
+<span class="fc" id="L76">            return HolidayImportRow.rejected(rowNumber, &quot;date is required&quot;);</span>
+        }
+
+        try {
+<span class="fc" id="L80">            LocalDate date = LocalDate.parse(rawDate.trim());</span>
+<span class="fc" id="L81">            return HolidayImportRow.parsed(rowNumber,</span>
+<span class="fc" id="L82">                    new HolidayRequest(name.trim(), date, textOrNull(element, &quot;description&quot;)));</span>
+<span class="fc" id="L83">        } catch (DateTimeParseException e) {</span>
+<span class="fc" id="L84">            return HolidayImportRow.rejected(rowNumber, &quot;'&quot; + rawDate.trim() + &quot;' is not a valid date, expected yyyy-MM-dd&quot;);</span>
+        }
+    }
+
+    private String textOrNull(JsonNode element, String field) {
+<span class="fc" id="L89">        JsonNode value = element.get(field);</span>
+<span class="pc bpc" id="L90" title="1 of 8 branches missed.">        if (value == null || value.isNull() || !value.isTextual() || value.asText().isBlank()) {</span>
+<span class="fc" id="L91">            return null;</span>
+        }
+<span class="fc" id="L93">        return value.asText().trim();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

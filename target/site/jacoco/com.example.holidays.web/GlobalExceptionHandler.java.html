@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GlobalExceptionHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">federal-holidays-api</a> &gt; <a href="index.source.html" class="el_package">com.example.holidays.web</a> &gt; <span class="el_source">GlobalExceptionHandler.java</span></div><h1>GlobalExceptionHandler.java</h1><pre class="source lang-java linenums">package com.example.holidays.web;
+
+import com.example.holidays.exception.DuplicateHolidayException;
+import com.example.holidays.exception.FileParsingException;
+import com.example.holidays.exception.InvalidRequestException;
+import com.example.holidays.exception.ResourceNotFoundException;
+import com.example.holidays.exception.UnsupportedFileFormatException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * Translates domain and framework exceptions into RFC 7807 problem responses so that every
+ * error the API returns has the same shape. Extending {@link ResponseEntityExceptionHandler}
+ * keeps Spring's own status codes for standard MVC failures.
+ */
+@RestControllerAdvice
+<span class="fc" id="L34">public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {</span>
+
+<span class="fc" id="L36">    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);</span>
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ProblemDetail handleNotFound(ResourceNotFoundException e) {
+<span class="fc" id="L40">        return problem(HttpStatus.NOT_FOUND, &quot;Resource not found&quot;, e.getMessage());</span>
+    }
+
+    @ExceptionHandler(DuplicateHolidayException.class)
+    public ProblemDetail handleDuplicate(DuplicateHolidayException e) {
+<span class="fc" id="L45">        return problem(HttpStatus.CONFLICT, &quot;Duplicate holiday&quot;, e.getMessage());</span>
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException e) {
+<span class="fc" id="L50">        log.warn(&quot;The database rejected the request&quot;, e);</span>
+<span class="fc" id="L51">        return problem(HttpStatus.CONFLICT, &quot;Conflicting data&quot;,</span>
+                &quot;The request conflicts with a holiday that already exists&quot;);
+    }
+
+    @ExceptionHandler({InvalidRequestException.class, FileParsingException.class})
+    public ProblemDetail handleBadRequest(RuntimeException e) {
+<span class="fc" id="L57">        return problem(HttpStatus.BAD_REQUEST, &quot;Invalid request&quot;, e.getMessage());</span>
+    }
+
+    @ExceptionHandler(UnsupportedFileFormatException.class)
+    public ProblemDetail handleUnsupportedFileFormat(UnsupportedFileFormatException e) {
+<span class="fc" id="L62">        return problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, &quot;Unsupported file format&quot;, e.getMessage());</span>
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+<span class="fc" id="L67">        return problem(HttpStatus.BAD_REQUEST, &quot;Invalid request&quot;,</span>
+<span class="fc" id="L68">                &quot;'&quot; + e.getName() + &quot;' has an invalid value: &quot; + e.getValue());</span>
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail handleUnexpected(Exception e) {
+<span class="fc" id="L73">        log.error(&quot;Unhandled exception&quot;, e);</span>
+<span class="fc" id="L74">        return problem(HttpStatus.INTERNAL_SERVER_ERROR, &quot;Internal server error&quot;,</span>
+                &quot;The request could not be completed&quot;);
+    }
+
+    @Override
+    protected ResponseEntity&lt;Object&gt; handleMethodArgumentNotValid(MethodArgumentNotValidException e,
+                                                                  HttpHeaders headers,
+                                                                  HttpStatusCode status,
+                                                                  WebRequest request) {
+<span class="fc" id="L83">        Map&lt;String, String&gt; fieldErrors = e.getBindingResult().getFieldErrors().stream()</span>
+<span class="fc" id="L84">                .collect(Collectors.toMap(</span>
+<span class="fc" id="L85">                        error -&gt; error.getField(),</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">                        error -&gt; error.getDefaultMessage() == null ? &quot;is invalid&quot; : error.getDefaultMessage(),</span>
+<span class="nc" id="L87">                        (first, second) -&gt; first + &quot;; &quot; + second,</span>
+                        LinkedHashMap::new));
+
+<span class="fc" id="L90">        ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, &quot;Validation failed&quot;, &quot;One or more fields are invalid&quot;);</span>
+<span class="fc" id="L91">        problem.setProperty(&quot;errors&quot;, fieldErrors);</span>
+<span class="fc" id="L92">        return ResponseEntity.badRequest().body(problem);</span>
+    }
+
+    @Override
+    protected ResponseEntity&lt;Object&gt; handleMaxUploadSizeExceededException(MaxUploadSizeExceededException e,
+                                                                          HttpHeaders headers,
+                                                                          HttpStatusCode status,
+                                                                          WebRequest request) {
+<span class="fc" id="L100">        ProblemDetail problem = problem(HttpStatus.PAYLOAD_TOO_LARGE, &quot;File too large&quot;,</span>
+                &quot;The uploaded file exceeds the configured limit&quot;);
+<span class="fc" id="L102">        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(problem);</span>
+    }
+
+    private ProblemDetail problem(HttpStatus status, String title, String detail) {
+<span class="fc" id="L106">        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);</span>
+<span class="fc" id="L107">        problem.setTitle(title);</span>
+<span class="fc" id="L108">        return problem;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
